@@ -13,7 +13,7 @@
    for(const item of items){if(group.length&&item.start>=end){groups.push(group);group=[];end=-Infinity}group.push(item);end=Math.max(end,item.end)}if(group.length)groups.push(group);
    for(const group of groups.filter(a=>a.length>1)){
     const first=group[0],start=Math.min(...group.map(x=>x.start)),finish=Math.max(...group.map(x=>x.end));
-    const button=document.createElement('button');button.type='button';button.className='event cf-overlap';button.style.cssText=`left:calc(${day/7*100}% + 3px);width:calc(${100/7}% - 6px);top:${start}px;height:${Math.max(25,finish-start)}px;background:#e6eefc;color:#244a89;border-color:#7498df;z-index:5`;
+    const button=document.createElement('button');button.type='button';button.className='event cf-overlap';button.style.cssText=`left:calc(${day/7*100}% + 3px);width:calc(${100/7}% - 6px);top:${start}px;height:${Math.max(25,finish-start)}px;background:#E4E4DE;color:#191919;border-color:#191919;z-index:5`;
     button.innerHTML=`<strong>일정 ${group.length}개 겹침</strong><span>눌러서 각각 확인</span>`;
     const entries=group.map(x=>({title:x.el.querySelector('strong')?.textContent||'일정',detail:x.el.textContent,open:x.el.onclick}));
     button.onclick=()=>{modal('겹치는 일정',`<p>같은 시간대에 ${entries.length}개 일정이 있습니다. 항목을 선택하면 상세 정보를 확인할 수 있어요.</p><div id="cfOverlapItems"></div>`);const list=$('#cfOverlapItems');entries.forEach((entry,i)=>{const b=document.createElement('button');b.type='button';b.className='ghost';b.style.cssText='display:block;width:100%;text-align:left;margin:8px 0;white-space:normal';b.textContent=entry.detail;b.onclick=()=>entry.open?.();list.appendChild(b)})};

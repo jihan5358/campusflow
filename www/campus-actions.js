@@ -36,7 +36,7 @@ function validate(p){if(!actionKinds.includes(p.kind))throw new Error('변경 �
 }
 function commit(p,raw){
  if(p.kind==='휴강'||p.kind==='보강'){for(const c of p.targets){if(p.kind==='휴강'&&state.changes.some(x=>x.course===c.id&&x.date===p.date&&x.type==='휴강'))continue;state.changes.push({id:uid(),course:c.id,date:p.date,type:p.kind,...(p.kind==='보강'?{start:p.start,end:p.end}:{}),source:raw});}}
- else {let courseId=p.row.live[0]?.id;if(!courseId){const c=p.row.analysis?.course||{};courseId=uid();state.courses.push({id:courseId,name:p.row.name,prof:c.prof||'',email:c.email||'',room:c.room||'',days:[],start:'09:00',end:'10:00',credits:Number(c.credits)||3,color:'#5472df',source:'확정 일정 등록용 · 수업시간 미등록'});}
+ else {let courseId=p.row.live[0]?.id;if(!courseId){const c=p.row.analysis?.course||{};courseId=uid();state.courses.push({id:courseId,name:p.row.name,prof:c.prof||'',email:c.email||'',room:c.room||'',days:[],start:'09:00',end:'10:00',credits:Number(c.credits)||3,color:'#0155BF',source:'확정 일정 등록용 · 수업시간 미등록'});}
  const t=p.target;if(t){t.due=p.date;t.title=p.eventTitle;t.updatedAt=new Date().toISOString();t.source='사용자 확정: '+raw;}else state.tasks.push({id:uid(),course:courseId,title:p.eventTitle,type:p.type,due:p.date,hours:1,done:false,source:'사용자 확정: '+raw});
  // Preserve original syllabus events; store confirmations separately, not as fabricated PDF facts.
  state.eventConfirmations??=[];const k=state.eventConfirmations.find(x=>x.courseName===p.courseName&&x.title===p.eventTitle);const record={courseName:p.courseName,title:p.eventTitle,type:p.type,date:p.date,source:raw,updatedAt:new Date().toISOString()};if(k)Object.assign(k,record);else state.eventConfirmations.push(record);
