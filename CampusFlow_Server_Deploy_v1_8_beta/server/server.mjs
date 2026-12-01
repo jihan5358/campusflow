@@ -93,7 +93,7 @@ export const handleRequest=async(req,res)=>{
    const candidate=result.candidates?.[0];if(candidate?.finishReason!=='STOP')throw new Error('응답이 차단되거나 잘렸습니다. 문서를 줄여 다시 시도하세요.');
    text=(candidate.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
   }
-  if(analyze){const data=JSON.parse(text);if(!data.course||!Array.isArray(data.meetings)||!Array.isArray(data.warnings))throw new Error('분석 응답 형식이 올바르지 않습니다. 다시 시도하세요.');data.events=[];data.books=Array.isArray(data.books)?data.books:[];data.facts=[];return send(res,200,{data:source?mergeSource(data,source):data});}
+  if(analyze){const data=JSON.parse(text);if(!data.course||typeof data.course!=='object'||!Array.isArray(data.meetings)||!Array.isArray(data.books))throw new Error('분석 응답 형식이 올바르지 않습니다. 다시 시도하세요.');data.events=[];data.books=Array.isArray(data.books)?data.books:[];data.facts=[];return send(res,200,{data:source?mergeSource(data,source):data});}
   send(res,200,{answer:text});
  }catch(e){
   const busy=/currently experiencing high demand|spikes in demand|overloaded|server is busy/i.test(e.message||'');
