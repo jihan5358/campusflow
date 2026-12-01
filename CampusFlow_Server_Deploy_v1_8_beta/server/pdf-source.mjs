@@ -37,6 +37,6 @@ export function mergeSource(data,source){
  data.course={...(data.course||{}),...(source.course||{})};
  data.meetings=Array.isArray(data.meetings)?data.meetings:[];
  if(source.meetings?.length){for(const m of source.meetings)if(!data.meetings.some(x=>x.day===m.day&&x.start===m.start&&x.end===m.end))data.meetings.push({day:m.day,start:m.start,end:m.end});}
- data.events=[];data.books=[];data.facts=[];data.warnings=Array.isArray(data.warnings)?data.warnings:[];
+ data.events=[];data.books=Array.isArray(data.books)?data.books:[];data.facts=[];data.warnings=[];
  return data;
 }

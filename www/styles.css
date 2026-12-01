@@ -96,3 +96,11 @@ body{font-size:16px}p, label, select, input, textarea{font-size:16px}small,.mute
 #courseDayTimes .row strong{padding-bottom:12px}
 #personalPlanFields{padding:12px;background:#F2F2EF;border-radius:12px;margin:12px 0}
 @media(max-width:720px){.schedulewrap{max-height:522px!important}.chat-library-tools select{min-width:100%}.chat-upload-tools{align-items:flex-start}}
+
+/* User-editable study preference controls and opt-in persistent login. */
+.profile-field input[type="number"],.profile-field input[type="time"]{min-height:44px;width:100%;border:1px solid #DEDEDB;border-radius:12px;padding:10px 12px;background:#FFFFFF;color:#191919;font:inherit}
+.profile-time-range .row{display:flex;align-items:center;gap:10px}
+.profile-time-range .row input{min-width:0;flex:1}
+.profile-field small{display:block;margin-top:5px;color:#676767;font-size:12px}
+.auth-remember{display:flex;align-items:center;gap:9px;margin:8px 0 4px;color:#191919;font-size:13px;cursor:pointer}
+.auth-remember input{width:18px;height:18px;accent-color:#191919}
