@@ -1,7 +1,7 @@
 // Unified CampusFlow assistant: GPT syllabus uploads, saved analyses, and natural-language schedule proposals.
 (()=>{
 'use strict';
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(String(id).replace(/^#/,''));
 const dayNames=['월','화','수','목','금','토','일'];
 let pendingSchedule=null,uploadBusy=false;
 const norm=s=>String(s||'').replace(/\s+/g,'').toLowerCase();
@@ -91,4 +91,5 @@ function unifiedSend(raw){const q=String(raw||'').trim();if(!q)return;if(pending
 $('#chatForm').onsubmit=e=>{e.preventDefault();unifiedSend($('#chatInput').value);};$('#chatInput').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();unifiedSend(e.target.value);}};
 $('chatSampleSchedule').onclick=()=>unifiedSend('오늘 일정 알려줘');$('chatSampleNotice').onclick=()=>unifiedSend((courses()[0]?.name||'선형대수')+' 다음 수업 휴강이래');
 setupModeSwitcher();setupUpload();setupSaved();
+window.addEventListener('campusflow:authenticated',()=>{pendingSchedule=null;hideChatAction();$('syllabusResult').innerHTML='';$('syllabusResult').classList.add('hide');$('syllabusFile').value='';$('syllabusAIConsent').checked=false;setupModeSwitcher();setupUpload();setupSaved();});
 })();

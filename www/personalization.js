@@ -51,27 +51,9 @@ async function saveProfile(){
  state.settings.profile=readProfile();
  try{localStorage.setItem('campusflow-demo-v2',JSON.stringify(state));}catch(e){toast('맞춤 설정을 브라우저에 저장하지 못했습니다.');return;}
  $('#priorityResult').innerHTML='';summary();
- if(window.CampusAuth?.savePreference){
-  try{await window.CampusAuth.savePreference('learningProfile',state.settings.profile);toast('학습 설정을 이 기기와 Firebase에 저장했습니다.');}
-  catch(e){toast('기기에는 저장했지만 Firebase 동기화에 실패했습니다: '+e.message);return;}
- }else toast('학습 설정을 저장했습니다. 로그인 후 Firebase에 동기화됩니다.');
+ try{await window.CampusCloud.flushNow();toast('학습 설정을 계정에 저장했습니다.');}catch(e){toast('기기에 저장했습니다. 클라우드 저장 실패: '+e.message);}
 }
-window.addEventListener('load',()=>{
- if(!document.body.classList.contains('authLocked'))window.dispatchEvent(new CustomEvent('campusflow:authenticated'));
-},{once:true});
-window.addEventListener('campusflow:authenticated',async()=>{
- if(!window.CampusAuth?.loadPreference)return;
- try{
-  const cloud=await window.CampusAuth.loadPreference('learningProfile');
-  if(cloud&&typeof cloud==='object'){
-   state.settings.profile={...defaults,...cloud};
-   localStorage.setItem('campusflow-demo-v2',JSON.stringify(state));
-   renderProfile();summary();toast('Firebase에서 학습 설정을 불러왔습니다.');
-  }else{
-   await window.CampusAuth.savePreference('learningProfile',profile());
-  }
- }catch(e){toast('학습 설정 클라우드 동기화에 실패했습니다: '+e.message);}
-});
+window.CampusProfile={refresh:()=>{renderProfile();summary();renderMotivation();}};
 $('#savePersonalProfile')?.addEventListener('click',saveProfile);
 $('#resetPersonalProfile')?.addEventListener('click',()=>{state.settings.profile={...defaults};renderProfile();saveProfile();});
 $('#personalStudySettings')?.addEventListener('input',summary);$('#personalStudySettings')?.addEventListener('change',summary);

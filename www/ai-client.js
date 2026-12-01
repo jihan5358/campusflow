@@ -27,7 +27,7 @@ async function remember(data){
  state.syllabusLibrary.unshift(record);state.syllabusLibrary=state.syllabusLibrary.slice(0,50);
  try{localStorage.setItem(key,JSON.stringify(state));}catch{throw new Error('저장 공간이 부족해 분석 기록을 저장하지 못했습니다.');}
  record.cloudSaved=false;
- if(window.CampusAuth?.savePreference){try{await window.CampusAuth.savePreference('syllabusLibrary',state.syllabusLibrary);record.cloudSaved=true;}catch(e){record.cloudError=e.message;}}
+ try{await window.CampusCloud.flushNow();record.cloudSaved=true;}catch(e){record.cloudError=e.message;}
  lastAnalysisId=record.id;refreshLibrary();return record;
 }
 function refreshLibrary(){const selects=[$('syllabusSavedAnalysis'),$('chatSavedAnalysis')].filter(Boolean);for(const select of selects){const old=select.value;select.innerHTML='<option value="">저장된 분석 선택</option>'+(state.syllabusLibrary||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.data?.course?.name||'과목 미상')} · ${esc(String(x.created||'').slice(0,10))}</option>`).join('');if((state.syllabusLibrary||[]).some(x=>x.id===old))select.value=old;}}
@@ -36,21 +36,6 @@ async function analyzeFile(file,consentId='syllabusAIConsent'){if(!$(consentId)?
 function loadAnalysis(id){const item=(state.syllabusLibrary||[]).find(x=>x.id===id);if(!item)throw new Error('저장된 분석을 찾을 수 없습니다.');lastResult=normalize(clone(item.data));lastAnalysisId=item.id;return clone(lastResult);}
 function importCourse(data){const d=normalize(data),c=d.course;if(!c.name)throw new Error('강의명이 없습니다.');if(!d.meetings.length)throw new Error('수업 요일과 시간이 분석되지 않았습니다. 강의 추가에서 직접 입력해 주세요.');const keyName=c.name.replace(/\s/g,'').toLowerCase();let existing=uniqueCourseRecords().find(x=>x.name.replace(/\s/g,'').toLowerCase()===keyName);const groups=d.meetings;const merged=existing?[...(existing.meetings||((existing.days||[]).map(day=>({day,start:existing.start,end:existing.end})))),...groups]:groups;const unique=merged.filter((m,i,a)=>a.findIndex(x=>x.day===m.day&&x.start===m.start&&x.end===m.end)===i);if(existing){existing.prof=c.prof||existing.prof;existing.email=c.email||existing.email;existing.room=c.room||existing.room;existing.credits=c.credits||existing.credits;existing.category=c.category||existing.category;existing.days=[...new Set(unique.map(m=>m.day))];existing.meetings=unique;existing.start=unique[0].start;existing.end=unique[0].end;if(c.category==='전공'&&(!existing.color||existing.color==='#676767'))existing.color='#0155BF';if(c.category==='교양'&&(!existing.color||existing.color==='#676767'))existing.color='#0B7A5C';}else{const first=unique[0];existing={id:uid(),name:c.name,prof:c.prof,email:c.email,room:c.room,credits:c.credits||3,category:c.category,color:c.category==='전공'?'#0155BF':c.category==='교양'?'#0B7A5C':'#676767',days:[...new Set(unique.map(m=>m.day))],meetings:unique,start:first.start,end:first.end,importance:3,source:'GPT 강의계획서 분석 · 사용자 확인'};state.courses.push(existing);}save();return existing;}
 window.CampusAI=Object.freeze({request,model,analyzeFile,loadAnalysis,refreshLibrary,importCourse,getLastResult:()=>lastResult,getLastAnalysisId:()=>lastAnalysisId});
-async function syncSavedLibrary(){
- if(!window.CampusAuth?.loadPreference)return;
- try{
-  const cloud=await window.CampusAuth.loadPreference('syllabusLibrary');
-  const local=Array.isArray(state.syllabusLibrary)?state.syllabusLibrary:[];
-  if(Array.isArray(cloud)){
-   const merged=new Map();
-   for(const item of [...local,...cloud])if(item?.id&&item?.data?.course?.name)merged.set(item.id,item);
-   state.syllabusLibrary=[...merged.values()].sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).slice(0,50);
-   localStorage.setItem(key,JSON.stringify(state));
-  }else if(local.length){await window.CampusAuth.savePreference('syllabusLibrary',local);}
-  refreshLibrary();
- }catch(e){console.warn('Saved syllabus cloud sync failed:',e.message);}
-}
-window.addEventListener('campusflow:authenticated',()=>{syncSavedLibrary();refreshLibrary();ensureModel().catch(()=>{});});
-window.addEventListener('load',()=>{if(!document.body.classList.contains('authLocked'))syncSavedLibrary();},{once:true});
+window.addEventListener('campusflow:authenticated',()=>{lastResult=null;lastAnalysisId=null;refreshLibrary();ensureModel().catch(()=>{});});
 refreshLibrary();
 })();
