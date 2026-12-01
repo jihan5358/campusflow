@@ -139,3 +139,26 @@ body{font-size:16px}p, label, select, input, textarea{font-size:16px}small,.mute
 @media(max-width:720px){
  html,body{max-width:100%;overflow-x:hidden} .app,main,section,.layout,.card,.sidecards{min-width:0;max-width:100%;box-sizing:border-box} main{width:100%;padding:12px 12px calc(88px + env(safe-area-inset-bottom))!important} body.mobile-home #home>.banner,body.mobile-home #home>.stats{width:100%!important;max-width:none!important;position:static!important;float:none!important} .stats{grid-template-columns:repeat(3,minmax(0,1fr))!important}.stat{min-width:0;overflow-wrap:anywhere} .schedulewrap{width:100%;max-height:522px!important;overflow:auto!important;touch-action:pan-x pan-y}.schedule{width:100%!important;min-width:720px!important;height:1194px!important}.gridbody{height:1152px!important}.event strong,.event span,.event{font-size:12px;line-height:1.25}.event strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nav{overflow-x:auto;justify-content:space-between}.nav button{flex:1 0 0;min-width:0!important;font-size:10px!important;min-height:48px!important}.profile-grid,.profile-checks,.two,.layout{grid-template-columns:minmax(0,1fr)!important}.row{flex-wrap:wrap}.chatcomposer textarea{min-width:0;font-size:16px}.chatcomposer button{min-width:70px!important}.chatbox,.chatbottom,.chataction{min-width:0;max-width:100%}.assistant-mode-tab{min-width:0;white-space:normal}.modal{max-width:calc(100vw - 24px);box-sizing:border-box}.profile-time-range .row input{min-width:0;width:0;flex:1}.profile-time-range .row{flex-wrap:nowrap}
 }
+
+/* Weekday-first responsive timetable: a single shared grid for labels and events. */
+.calendar-scroll-hint{display:none}
+.schedulewrap{width:100%;min-width:0;scrollbar-gutter:auto;overscroll-behavior:contain}
+.schedule{--time-gutter:48px;display:grid;grid-template-columns:var(--time-gutter) minmax(0,1fr);grid-template-rows:42px 1152px;width:100%;min-width:0;height:1194px;margin:0;align-items:start}
+.schedule .dayheads{grid-column:1/-1;grid-row:1;grid-template-columns:var(--time-gutter) repeat(7,minmax(0,1fr));height:42px;align-self:start;position:sticky;top:0;z-index:8}
+.schedule .dayheads>div:first-child{position:sticky;left:0;z-index:9;background:var(--bg)}
+.schedule .times{grid-column:1;grid-row:2;position:sticky;left:0;top:auto!important;width:var(--time-gutter)!important;height:1152px;grid-template-rows:repeat(24,48px)!important;padding:0 4px 0 0;z-index:5;background:#fff;align-self:start}
+.schedule .gridbody{grid-column:2;grid-row:2;min-width:0;margin-left:0!important;height:1152px!important;border-top:0;align-self:start}
+.schedule .vlines{grid-template-columns:repeat(7,minmax(0,1fr))}
+.replan-choice{margin:12px 0 4px;align-items:center}
+.planner-weekend-summary{padding:12px;border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+@media(min-width:721px){.schedule{width:100%!important;min-width:0!important}.layout>.card{min-width:0}}
+@media(max-width:720px){
+ .calendar-scroll-hint{display:block;font-size:12px;margin:8px 0;color:var(--muted)}
+ /* W is the visible calendar width; 38 + 7/5 * (W - 38). Exactly five days fit before horizontal scrolling. */
+ .schedule{--time-gutter:38px;width:calc(140% - 15.2px)!important;min-width:0!important;height:1194px!important;margin:0!important}
+ .schedule .dayheads{grid-template-columns:var(--time-gutter) repeat(7,minmax(0,1fr));font-size:10px}
+ .schedule .times{font-size:9px!important}
+ .schedule .event{padding:3px 2px;border-radius:5px;border-left-width:2px;font-size:9px;line-height:1.2;overflow-wrap:anywhere}
+ .schedule .event strong{font-size:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;word-break:break-all;line-height:1.15;overflow:hidden}
+ .schedule .event span{font-size:9px;white-space:nowrap;letter-spacing:-.25px}
+}
