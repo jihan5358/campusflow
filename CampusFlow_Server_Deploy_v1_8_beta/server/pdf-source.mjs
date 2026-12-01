@@ -2,8 +2,8 @@
 import {createRequire} from 'node:module';
 import path from 'node:path';
 const require=createRequire(import.meta.url);
-const pdfRoot=path.dirname(require.resolve('pdfjs-dist/package.json'));
 export async function pdfPages(data){
+ const pdfRoot=path.dirname(require.resolve('pdfjs-dist/package.json'));
  const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
  const pdf=await getDocument({data:new Uint8Array(Buffer.from(data,'base64')),useSystemFonts:true,isEvalSupported:false,cMapUrl:path.join(pdfRoot,'cmaps')+path.sep,cMapPacked:true,standardFontDataUrl:path.join(pdfRoot,'standard_fonts')+path.sep}).promise;
  try{if(pdf.numPages>40)throw new Error('PDF는 40페이지 이하로 나누어 주세요.');const pages=[];
@@ -34,14 +34,9 @@ export function sourceFields(pages){
  return out;
 }
 export function mergeSource(data,source){
- data.course={...(data.course||{}),...source.course};data.meetings=Array.isArray(data.meetings)?data.meetings:[];
- if(source.meetings.length){for(const m of source.meetings)if(!data.meetings.some(x=>x.day===m.day&&x.start===m.start&&x.end===m.end))data.meetings.push(m);
- // A source-listed block supersedes unsupported guesses with the same times.
- const times=new Set(source.meetings.map(m=>m.start+'-'+m.end));data.meetings=data.meetings.filter(m=>!times.has(m.start+'-'+m.end)||source.meetings.some(s=>s.day===m.day&&s.start===m.start&&s.end===m.end));
- const rooms=[...new Set(source.meetings.map(m=>m.room).filter(Boolean))];if(rooms.length)data.course.room=rooms.join(' / ');}
- for(const e of source.events){const index=data.events.findIndex(x=>x.title===e.title);if(index<0)data.events.push(e);else if(!data.events[index].date)data.events[index]={...data.events[index],...e};}
- data.facts.push(...source.facts);
- // Remove only absence/guess warnings for fields independently recovered from PDF text.
- data.warnings=data.warnings.filter(w=>!(source.course.name&&/국문|과목명/.test(w)&&/없|누락|미기재|명확|않/.test(w))&&!(source.course.prof&&/교수|성명/.test(w)&&/없|누락|미기재/.test(w))&&!(source.meetings.length&&/요일|OCR/.test(w)&&/유실|공백|추정|누락|미명시/.test(w)));
- data.warnings.push('선택 가능한 PDF 텍스트와 대조했습니다. 원문 표와 등록값을 최종 확인하세요.');return data;
+ data.course={...(data.course||{}),...(source.course||{})};
+ data.meetings=Array.isArray(data.meetings)?data.meetings:[];
+ if(source.meetings?.length){for(const m of source.meetings)if(!data.meetings.some(x=>x.day===m.day&&x.start===m.start&&x.end===m.end))data.meetings.push({day:m.day,start:m.start,end:m.end});}
+ data.events=[];data.books=[];data.facts=[];data.warnings=Array.isArray(data.warnings)?data.warnings:[];
+ return data;
 }

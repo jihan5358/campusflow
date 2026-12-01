@@ -44,7 +44,7 @@ function renderMotivation(){const banner=$('#motivationBanner');if(!banner)retur
  $('#motivationTitle').textContent=title;$('#motivationText').textContent=text;
 }
 $('#dismissMotivation')?.addEventListener('click',()=>{localStorage.setItem('cf-motivation-dismissed',new Date().toISOString().slice(0,10));$('#motivationBanner').classList.add('hide');});
-const baseSave=save;save=function(){state.settings??={start:9,end:19};state.settings.profile={...defaults,...(state.settings.profile||{})};baseSave();renderProfile();renderMotivation();};
+const baseSave=save;save=function(){state.settings??={start:9,end:19};state.settings.profile={...defaults,...(state.settings.profile||{})};baseSave();renderProfile();renderMotivation();if(typeof updatePlanControls==='function')updatePlanControls();};
 renderMotivation();
 
 // Weighted planner: respects existing classes/plans, user-allowed days and daily study cap.
@@ -53,28 +53,38 @@ function urgencyScore(due,start){const delta=Math.ceil((date(due)-date(start))/8
 function taskPriority(task,start,p){const c=course(task.course)||{},importance=((Number(c.importance)||3)/5)*100,credits=((Number(c.credits)||3)/6)*100,urgency=urgencyScore(task.due,start);let w=p.style==='focused'?[.55,.25,.20]:p.style==='deadline'?[.25,.15,.60]:[.40,.20,.40];if(!p.deadlinePriority){w[0]+=w[2]*.65;w[1]+=w[2]*.35;w[2]=0;}if(!p.prioritizeDifficulty){w[0]*=.75;w[1]+=.10;}const total=w.reduce((a,b)=>a+b,0);w=w.map(x=>x/total);return importance*w[0]+credits*w[1]+urgency*w[2];}
 function timeFit(d){const h=d.getHours(),p=profile();const ranges={dawn:[0,5],earlyMorning:[5,9],morning:[9,12],afternoon:[12,17],evening:[17,21],lateNight:[21,24]};const r=ranges[p.preferredTime];if(r)return h>=r[0]&&h<r[1]?100:25;if(p.preferredTime==='morning')return h>=9&&h<12?100:30;return 70;}
 function allowedDay(d){const day=d.getDay();return day!==0&&day!==6||profile().weekends;}
-function planner(){const ds=$('#priorityStart').value,p=profile();if(!validDate(ds)||ds<iso(today))return toast('오늘 이후 시작일을 선택하세요.');
- const tasks=plannerUniqueTasks().filter(t=>t.due>ds&&Number(t.hours)>0).map(t=>({...t,score:taskPriority(t,ds,p)})).sort((a,b)=>b.score-a.score||a.due.localeCompare(b.due));
- if(!tasks.length)return toast('시작일 이후의 미완료 과제·시험이 없습니다.');
- const proposal=[],summary=[];const dailyUsed={};state.plans.forEach(x=>{dailyUsed[x.date]=(dailyUsed[x.date]||0)+durationMinutes(x)/60;});
- const startMin=0,endMin=24*60,step=30,block=Math.min(p.sessionMinutes||60,240);
- const slotCandidates=[];let cursor=date(ds),lastDue=Math.max(...tasks.map(t=>date(t.due).getTime()));let dayCount=0;
- while(cursor.getTime()<=lastDue&&dayCount<180){if(allowedDay(cursor)){const day=iso(cursor);for(let m=startMin;m+step<=endMin;m+=step){const d=new Date(cursor);d.setHours(Math.floor(m/60),m%60,0,0);if(day===iso(today)&&m<new Date().getHours()*60+new Date().getMinutes())continue;slotCandidates.push({date:day,start:clock(m),end:clock(m+step),fit:timeFit(d),day:cursor.getDay()});}}cursor=plus(cursor,1);dayCount++;}
- const selectedSlots=new Set();
- for(const task of tasks){let remaining=Math.max(0,Number(task.hours)*60-state.plans.filter(x=>x.task===task.id).reduce((n,x)=>n+durationMinutes(x),0));let allocated=0;const taskScore=task.score;
-  while(remaining>0){// Max-hours, allowed days and rest interval are hard constraints.
-   let choices=slotCandidates.filter(s=>!selectedSlots.has(s.date+' '+s.start)&&date(s.date)<date(task.due));
-   choices=choices.filter(s=>{const used=dailyUsed[s.date]||0;if(used+Math.min(block,remaining)/60>p.maxHoursPerDay)return false;const candidateStart=mins(s.start),candidateEnd=candidateStart+Math.min(block,remaining);if(candidateEnd>endMin)return false;if(busy(s.date,s.start,clock(candidateEnd)))return false;if(p.breakMinutes>0&&state.plans.some(x=>x.date===s.date&&candidateStart<mins(x.end)+p.breakMinutes&&candidateEnd+p.breakMinutes>mins(x.start)))return false;if(proposal.some(x=>x.date===s.date&&candidateStart<mins(x.end)+p.breakMinutes&&candidateEnd+p.breakMinutes>mins(x.start)))return false;return true;});
-   if(!choices.length)break;
-   choices.sort((a,b)=>((b.fit*.35+taskScore*.65)-(a.fit*.35+taskScore*.65))||a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
-   const slot=choices[0],duration=Math.min(block,remaining),end=clock(mins(slot.start)+duration);const item={id:uid(),task:task.id,title:task.title,date:slot.date,start:slot.start,end,priorityScore:Math.round(taskScore),personalized:true};proposal.push(item);selectedSlots.add(slot.date+' '+slot.start);dailyUsed[slot.date]=(dailyUsed[slot.date]||0)+duration/60;remaining-=duration;allocated+=duration;
-  }
-  summary.push({task,allocated,remaining,score:Math.round(taskScore)});
+function planner(){
+ const ds=$('#startDate').value||$('#priorityStart').value,p=profile(),mode=$('#planTask').value;
+ if(!validDate(ds)||ds<iso(today))return toast('오늘 이후 시작 날짜를 선택하세요.');
+ const openExams=plannerUniqueTasks().filter(t=>t.type==='시험'&&!t.done&&t.due>ds);
+ let targets=[];
+ if(mode==='__personal__'){
+  const title=$('#personalStudyTitle').value.trim();if(!title)return toast('개인 공부 주제를 입력하세요.');
+  const courseId=$('#planCourse').value||'';const hours=Number($('#hours').value);if(!Number.isInteger(hours)||hours<1||hours>40)return toast('개인 공부 시간은 1~40시간으로 입력하세요.');
+  targets=[{id:null,title,course:courseId,due:iso(plus(date(ds),14)),hours,kind:'personal'}];
+ }else{
+  targets=(mode==='__all_exams__'?openExams:openExams.filter(t=>t.id===mode)).map(t=>({...t,kind:'exam'}));
+  if(!targets.length)return toast('시작일 이후의 미완료 시험이 없습니다. 시험을 직접 등록해 주세요.');
+  if(mode!=='__all_exams__'){const override=Number($('#hours').value);if(Number.isInteger(override)&&override>=1&&override<=40)targets[0].hours=override;}
+  targets=targets.map(t=>({...t,score:taskPriority(t,ds,p)})).sort((a,b)=>b.score-a.score||a.due.localeCompare(b.due));
  }
- if(!proposal.length){const next=tasks.find(t=>date(t.due)>date(ds));return toast('선택한 기간에 배치 가능한 빈 시간이 부족합니다. 마감일, 기존 일정, 하루 최대 공부량(12시간)을 확인해 주세요.');}
- const profileName={balanced:'균형형',focused:'집중형',deadline:'마감 우선형'}[p.style];
- $('#priorityResult').innerHTML=`<div class="result"><h3>나에게 맞춘 학습 계획</h3><p>학습 스타일: ${profileName} · 선호 시간: ${{any:'상관없음',dawn:'새벽',earlyMorning:'이른 아침',morning:'오전',afternoon:'오후',evening:'저녁',lateNight:'늦은 밤'}[p.preferredTime]} · 1회 ${p.sessionMinutes}분 · 하루 최대 ${p.maxHoursPerDay}시간</p>${summary.map((x,i)=>`<div class="planitem"><b>${i+1}. ${escText(x.task.title)}</b><span>${escText(course(x.task.course)?.name||'개인 일정')} · 배치 점수 ${x.score}점 · 마감 ${x.task.due}</span><br>${Math.round(x.allocated/60*10)/10}시간 배치 ${x.remaining?`· ${Math.ceil(x.remaining/60)}시간 미배치`:''}</div>`).join('')}<h3 style="margin-top:18px">제안 일정</h3>${proposal.map(x=>`<div class="planitem"><b>${escText(x.date)} · ${x.start}–${x.end}</b><span>${escText(x.title)}</span></div>`).join('')}<button id="priorityApply" class="primary">계획 확정 · 시간표에 반영</button></div>`;
- $('#priorityApply').onclick=()=>{if(proposal.some(x=>busy(x.date,x.start,x.end)||!state.tasks.some(t=>t.id===x.task&&!t.done&&x.date<t.due)))return toast('일정이 변경되었습니다. 계획을 다시 생성해 주세요.');state.plans.push(...proposal);week=monday(date(proposal[0].date));save();$('#priorityResult').innerHTML='';toast('개인 맞춤 학습 계획을 저장했습니다.');};
+ const proposal=[],summary=[],dailyUsed={};
+ (state.plans||[]).forEach(x=>{dailyUsed[x.date]=(dailyUsed[x.date]||0)+durationMinutes(x)/60;});
+ const step=30,block=Math.min(Number(p.sessionMinutes)||60,240),ranges={dawn:[0,5],earlyMorning:[5,9],morning:[9,12],afternoon:[12,17],evening:[17,21],lateNight:[21,24]},preferred=p.preferredTime==='any'?[9,19]:(ranges[p.preferredTime]||[9,19]);
+ function overlaps(a,b,c,d){return a<d&&b>c;}
+ function canUse(day,start,end){if((dailyUsed[day]||0)+(end-start)/60>p.maxHoursPerDay)return false;if(busy(day,clock(start),clock(end)))return false;for(const x of proposal.filter(x=>x.date===day)){if(overlaps(start,end,mins(x.start),mins(x.end)))return false;if(p.breakMinutes&&overlaps(start,end,mins(x.start)-p.breakMinutes,mins(x.end)+p.breakMinutes))return false;}for(const x of state.plans.filter(x=>x.date===day)){if(p.breakMinutes&&overlaps(start,end,mins(x.start)-p.breakMinutes,mins(x.end)+p.breakMinutes))return false;}return true;}
+ for(const task of targets){let remaining=task.kind==='personal'?task.hours*60:Math.max(0,Number(task.hours||4)*60-(state.plans||[]).filter(x=>x.task===task.id).reduce((n,x)=>n+durationMinutes(x),0));const total=remaining;let allocated=0;const score=task.score??(task.course?((Number(course(task.course)?.importance)||3)*15+(Number(course(task.course)?.credits)||3)*5):50);let cursor=date(ds),days=0;
+  while(remaining>0&&iso(cursor)<task.due&&days<180){if(allowedDay(cursor)){const day=iso(cursor),nowMin=day===iso(today)?new Date().getHours()*60+new Date().getMinutes():0;const slots=[];for(let m=0;m<1440;m+=step){if(m<nowMin)continue;const h=m/60,fit=h>=preferred[0]&&h<preferred[1]?100:(p.preferredTime==='any'&&h>=7&&h<22?60:25);slots.push({start:m,fit});}slots.sort((a,b)=>b.fit-a.fit||a.start-b.start);
+   let placed=false;for(const slot of slots){const durationOptions=[Math.min(block,remaining),Math.min(90,remaining),Math.min(60,remaining),Math.min(30,remaining)].filter((v,i,a)=>v>0&&a.indexOf(v)===i).sort((a,b)=>b-a);for(const duration of durationOptions){const end=slot.start+duration;if(end>1440||!canUse(day,slot.start,end))continue;const item={id:uid(),task:task.id||null,course:task.course||'',title:task.kind==='exam'?`${task.title} 대비`:task.title,date:day,start:clock(slot.start),end:clock(end),priorityScore:Math.round(score),personalized:true,planKind:task.kind};proposal.push(item);dailyUsed[day]=(dailyUsed[day]||0)+duration/60;remaining-=duration;allocated+=duration;placed=true;break;}if(placed)break;}
+  }cursor=plus(cursor,1);days++;}
+  summary.push({task,allocated,remaining,total,score:Math.round(score)});
+ }
+ if(!proposal.length){$('#priorityResult').innerHTML='<div class="result"><b>배치할 수 있는 시간이 없어요.</b><p>수업·개인 일정·기존 공부 계획과 겹치지 않는 빈 시간이 부족합니다. 시작일, 주말 허용, 선호 시간대 또는 1회 공부 시간을 조정해 보세요.</p></div>';return;}
+ const styleName={balanced:'균형형',focused:'집중형',deadline:'마감 우선형'}[p.style],timeName={any:'상관없음',dawn:'새벽',earlyMorning:'이른 아침',morning:'오전',afternoon:'오후',evening:'저녁',lateNight:'늦은 밤'}[p.preferredTime];
+ $('#priorityResult').innerHTML=`<div class="result"><h3>맞춤 학습 계획 제안</h3><p>학습 스타일: ${styleName} · 선호 시간대: ${timeName} · 1회 ${p.sessionMinutes}분 · 휴식 ${p.breakMinutes}분 · 하루 최대 ${p.maxHoursPerDay}시간 · ${p.weekends?'주말 포함':'평일 중심'}</p>${summary.map((x,i)=>`<div class="planitem"><b>${i+1}. ${escText(x.task.title)}${x.task.kind==='exam'?' 대비':''}</b><span>${escText(course(x.task.course)?.name||'개인 공부')} · 우선순위 점수 ${x.score}점${x.task.kind==='exam'?' · 시험 '+x.task.due:''}</span><br>${Math.round(x.allocated/60*10)/10}시간 배치${x.remaining?` · ${Math.ceil(x.remaining/60*10)/10}시간 미배치`:''}</div>`).join('')}<h3 style="margin-top:18px">시간표에 추가될 일정</h3>${proposal.map(x=>`<div class="planitem"><b>${escText(x.date)} · ${x.start}–${x.end}</b><span>${escText(x.title)}${course(x.course)?' · '+escText(course(x.course).name):''}</span></div>`).join('')}<button id="priorityApply" class="primary">계획 확정 · 시간표에 반영</button></div>`;
+ $('#priorityApply').onclick=()=>{if(proposal.some(x=>busy(x.date,x.start,x.end)||proposal.some(y=>y!==x&&y.date===x.date&&overlaps(mins(x.start),mins(x.end),mins(y.start),mins(y.end)))||(x.task&&!state.tasks.some(t=>t.id===x.task&&!t.done&&x.date<t.due))))return toast('일정이 변경되었거나 시간이 겹칩니다. 계획을 다시 생성해 주세요.');state.plans.push(...proposal);week=monday(date(proposal[0].date));save();$('#priorityResult').innerHTML='';toast('시험·개인 공부 계획을 저장했습니다.');};
 }
+function updatePlanControls(){const mode=$('#planTask').value,personal=mode==='__personal__';$('#personalPlanFields').classList.toggle('hide',!personal);$('#planHoursField').classList.toggle('hide',mode==='__all_exams__');const select=$('#planCourse'),old=select.value;select.innerHTML='<option value="">과목 선택 안 함</option>'+uniqueCourseRecords().map(c=>`<option value="${escText(c.id)}">${escText(c.name)}</option>`).join('');if([...select.options].some(o=>o.value===old))select.value=old;}
+$('#planTask').addEventListener('change',updatePlanControls);$('#startDate').value=iso(today);$('#priorityStart').value=iso(today);updatePlanControls();
 $('#priorityMake').onclick=planner;
 })();

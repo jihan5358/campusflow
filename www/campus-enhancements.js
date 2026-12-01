@@ -21,9 +21,5 @@
    }
   }
  };
- // Keep the regular task form reachable from the planner and the tasks page.
- const taskButton=document.createElement('button');taskButton.type='button';taskButton.className='ghost';taskButton.textContent='＋ 과제·시험 등록';taskButton.style.margin='10px 0';taskButton.onclick=()=>taskForm();
- $('#planTask')?.closest('.field')?.before(taskButton);
- const priorityButton=document.createElement('button');priorityButton.type='button';priorityButton.className='ghost';priorityButton.textContent='＋ 과제·시험 등록하기';priorityButton.style.margin='12px 0';priorityButton.onclick=()=>taskForm();$('#priorityRows')?.before(priorityButton);
  render();
 })();
